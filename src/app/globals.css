@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #090909;
+  --bg-secondary: #15120f;
+  --bg-umber: #1b130d;
+  --text-ivory: #f5f0e7;
+  --text-body: rgba(255, 255, 255, 0.65);
+  --accent-gold: #c6a66b;
+  --accent-saffron: #b87535;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: #090909;
+  color: #f5f0e7;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+body {
+  background-color: #090909;
+  color: #f5f0e7;
+  overflow-x: hidden;
+}
+
+/* Subtle luxury scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #090909;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(198, 166, 107, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(198, 166, 107, 0.5);
+}
+
+/* Subtle antique-gold gradient text treatment for key headings */
+.heading-ivory-gold {
+  background: linear-gradient(180deg, #f5f0e7 30%, #c6a66b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Subtle gradient border for premium CTAs and cards */
+.gold-border-glow {
+  position: relative;
+  border: 1px solid rgba(198, 166, 107, 0.32);
+  box-shadow: 0 0 28px rgba(198, 166, 107, 0.08);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease, transform 0.3s ease;
+}
+
+.gold-border-glow:hover {
+  border-color: rgba(198, 166, 107, 0.72);
+  box-shadow: 0 0 36px rgba(198, 166, 107, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
