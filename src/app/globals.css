@@ -39,7 +39,7 @@ html.lenis body {
 body {
   background-color: #090909;
   color: #f5f0e7;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Subtle luxury scrollbar */

@@ -5,7 +5,6 @@ import {
   motion,
   useMotionValueEvent,
   useScroll,
-  useSpring,
   useTransform,
 } from "framer-motion";
 import { ArrowDown, ArrowRight, ExternalLink } from "lucide-react";
@@ -31,6 +30,7 @@ export default function MahakalScrollCanvas() {
     new Array(TOTAL_FRAMES).fill(null)
   );
   const exactFrameRef = useRef(0);
+  const rafIdRef = useRef<number | null>(null);
   const [heroReady, setHeroReady] = useState(false);
   const [activeBeat, setActiveBeat] = useState(0);
 
@@ -39,11 +39,9 @@ export default function MahakalScrollCanvas() {
     offset: ["start start", "end end"],
   });
 
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 65,
-    damping: 24,
-    restDelta: 0.0005,
-  });
+  // Lenis already provides silky scroll inertia; use scrollYProgress directly
+  // to avoid double-smoothing phase jitter / trembling on hero & canvas.
+  const smoothProgress = scrollYProgress;
 
   useMotionValueEvent(smoothProgress, "change", (v) => {
     if (v < 0.16) setActiveBeat(0);
@@ -141,9 +139,9 @@ export default function MahakalScrollCanvas() {
     if (!baseImg) return;
     const nextImg = findNearestLoaded(nextIdx);
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1.5 : 2);
 
     if (
       canvas.width !== Math.floor(width * dpr) ||
@@ -200,15 +198,18 @@ export default function MahakalScrollCanvas() {
       for (let i = 4; i < TOTAL_FRAMES; i += 4) {
         coarseIndices.push(i);
       }
-      await Promise.all(coarseIndices.map(loadFrame));
+      for (let i = 0; i < coarseIndices.length; i += 8) {
+        if (cancelled) break;
+        await Promise.all(coarseIndices.slice(i, i + 8).map(loadFrame));
+      }
 
       const remaining: number[] = [];
       for (let i = 1; i < TOTAL_FRAMES; i++) {
         if (!imagesRef.current[i]) remaining.push(i);
       }
-      for (let i = 0; i < remaining.length; i += 10) {
+      for (let i = 0; i < remaining.length; i += 8) {
         if (cancelled) break;
-        await Promise.all(remaining.slice(i, i + 10).map(loadFrame));
+        await Promise.all(remaining.slice(i, i + 8).map(loadFrame));
       }
     }
 
@@ -223,25 +224,35 @@ export default function MahakalScrollCanvas() {
     };
   }, []);
 
-  // Bind smoothed scroll progress to blended canvas frame rendering
+  // Bind smoothed scroll progress to blended canvas frame rendering (1 draw per rAF)
   useEffect(() => {
     const unsubscribe = smoothProgress.on("change", (latest) => {
       const clamped = Math.max(0, Math.min(1, latest));
       const exactIndex = clamped * (TOTAL_FRAMES - 1);
       exactFrameRef.current = exactIndex;
-      requestAnimationFrame(() => drawBlendedFrame(exactIndex));
+      if (rafIdRef.current !== null) return;
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        drawBlendedFrame(exactFrameRef.current);
+      });
     });
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
   }, [smoothProgress]);
 
   return (
     <section
       id="overview"
       ref={containerRef}
-      className="relative h-[700vh] bg-[#090909]"
+      className="relative h-[460vh] sm:h-[580vh] lg:h-[700vh] bg-[#090909]"
       aria-label="Mahakaleshwar Scrollytelling Journey"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#090909]">
+      <div className="sticky top-0 h-[100dvh] min-h-[540px] w-full overflow-hidden bg-[#090909]">
         {/* Subtle Warm Radial Glow Behind Hero */}
         <div
           className="pointer-events-none absolute inset-0 z-0"
@@ -281,15 +292,15 @@ export default function MahakalScrollCanvas() {
         <div className="pointer-events-none absolute inset-0 z-30 max-w-7xl mx-auto px-4 sm:px-10 lg:px-16">
           {/* BEAT 1: HERO / INTRO */}
           <motion.div
-            style={{ opacity: heroOpacity, y: heroY }}
-            className={`absolute inset-0 flex flex-col items-center justify-center text-center px-5 ${
+            style={{ opacity: heroOpacity, y: heroY, willChange: "transform, opacity" }}
+            className={`absolute inset-0 flex flex-col items-center justify-center text-center px-5 transform-gpu ${
               activeBeat === 0 ? "pointer-events-auto" : "pointer-events-none"
             }`}
           >
             <span className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.35em] text-[#C6A66B] mb-4">
               Ujjain • Madhya Pradesh • India
             </span>
-            <h1 className="font-serif text-6xl sm:text-8xl lg:text-[7.5rem] font-semibold tracking-tight leading-none heading-ivory-gold">
+            <h1 className="font-serif text-5xl sm:text-8xl lg:text-[7.5rem] font-semibold tracking-tight leading-none heading-ivory-gold">
               MAHAKAL
             </h1>
             <p className="font-serif italic text-2xl sm:text-3xl text-[#F5F0E7]/90 mt-3 tracking-wide">
@@ -308,7 +319,7 @@ export default function MahakalScrollCanvas() {
               </a>
             </div>
 
-            <div className="absolute bottom-10 flex flex-col items-center gap-2 text-white/50">
+            <div className="absolute bottom-6 sm:bottom-10 flex flex-col items-center gap-2 text-white/50">
               <span className="text-[10px] uppercase tracking-[0.3em]">
                 Scroll to Journey
               </span>
@@ -318,14 +329,14 @@ export default function MahakalScrollCanvas() {
 
           {/* BEAT 2: THE SACRED PRESENCE */}
           <motion.div
-            style={{ opacity: presenceOpacity, x: presenceX }}
-            className="absolute inset-x-4 bottom-12 sm:inset-x-auto sm:inset-y-0 sm:left-10 lg:left-16 flex items-end sm:items-center sm:max-w-lg pointer-events-none"
+            style={{ opacity: presenceOpacity, x: presenceX, willChange: "transform, opacity" }}
+            className="absolute inset-x-4 bottom-6 sm:inset-x-auto sm:inset-y-0 sm:left-10 lg:left-16 flex items-end sm:items-center sm:max-w-lg pointer-events-none transform-gpu"
           >
-            <div className="w-full rounded-3xl bg-[#090909]/70 backdrop-blur-md border border-[#C6A66B]/20 p-6 sm:p-9 shadow-2xl">
+            <div className="w-full rounded-2xl sm:rounded-3xl bg-[#090909]/75 backdrop-blur-md border border-[#C6A66B]/20 p-5 sm:p-9 shadow-2xl">
               <span className="text-[11px] uppercase tracking-[0.28em] text-[#C6A66B] font-semibold">
                 01 • Jyotirlinga Heritage
               </span>
-              <h2 className="font-serif text-3xl sm:text-5xl font-semibold tracking-tight text-[#F5F0E7] mt-2 leading-[1.08]">
+              <h2 className="font-serif text-2xl sm:text-5xl font-semibold tracking-tight text-[#F5F0E7] mt-1.5 sm:mt-2 leading-[1.08]">
                 A timeless presence.
               </h2>
               <p className="mt-3 sm:mt-4 text-sm sm:text-base text-white/70 leading-relaxed">
@@ -339,16 +350,16 @@ export default function MahakalScrollCanvas() {
 
           {/* BEAT 3: BHASMA AARTI EXPERIENCE */}
           <motion.div
-            style={{ opacity: aartiOpacity, x: aartiX }}
-            className={`absolute inset-x-4 bottom-12 sm:inset-x-auto sm:inset-y-0 sm:right-10 lg:right-16 flex items-end sm:items-center sm:max-w-lg ${
+            style={{ opacity: aartiOpacity, x: aartiX, willChange: "transform, opacity" }}
+            className={`absolute inset-x-4 bottom-6 sm:inset-x-auto sm:inset-y-0 sm:right-10 lg:right-16 flex items-end sm:items-center sm:max-w-lg transform-gpu ${
               activeBeat === 2 ? "pointer-events-auto" : "pointer-events-none"
             }`}
           >
-            <div className="w-full rounded-3xl bg-[#090909]/75 backdrop-blur-md border border-[#B87535]/30 p-6 sm:p-9 shadow-2xl">
+            <div className="w-full rounded-2xl sm:rounded-3xl bg-[#090909]/80 backdrop-blur-md border border-[#B87535]/30 p-5 sm:p-9 shadow-2xl">
               <span className="text-[11px] uppercase tracking-[0.28em] text-[#B87535] font-semibold">
                 02 • Pre-Dawn Sacred Ritual
               </span>
-              <h2 className="font-serif text-3xl sm:text-5xl font-semibold tracking-tight text-[#F5F0E7] mt-2 leading-[1.08]">
+              <h2 className="font-serif text-2xl sm:text-5xl font-semibold tracking-tight text-[#F5F0E7] mt-1.5 sm:mt-2 leading-[1.08]">
                 An experience beyond words.
               </h2>
               <ul className="mt-3 sm:mt-4 space-y-2 text-xs sm:text-sm text-white/70">
@@ -388,14 +399,14 @@ export default function MahakalScrollCanvas() {
 
           {/* BEAT 4: MAHAKAL LOK & SPIRIT OF UJJAIN */}
           <motion.div
-            style={{ opacity: lokOpacity, x: lokX }}
-            className="absolute inset-x-4 bottom-12 sm:inset-x-auto sm:inset-y-0 sm:left-10 lg:left-16 flex items-end sm:items-center sm:max-w-lg pointer-events-none"
+            style={{ opacity: lokOpacity, x: lokX, willChange: "transform, opacity" }}
+            className="absolute inset-x-4 bottom-6 sm:inset-x-auto sm:inset-y-0 sm:left-10 lg:left-16 flex items-end sm:items-center sm:max-w-lg pointer-events-none transform-gpu"
           >
-            <div className="w-full rounded-3xl bg-[#090909]/70 backdrop-blur-md border border-[#C6A66B]/20 p-6 sm:p-9 shadow-2xl">
+            <div className="w-full rounded-2xl sm:rounded-3xl bg-[#090909]/75 backdrop-blur-md border border-[#C6A66B]/20 p-5 sm:p-9 shadow-2xl">
               <span className="text-[11px] uppercase tracking-[0.28em] text-[#C6A66B] font-semibold">
                 03 • Sacred Corridor &amp; Ghats
               </span>
-              <h2 className="font-serif text-3xl sm:text-5xl font-semibold tracking-tight text-[#F5F0E7] mt-2 leading-[1.08]">
+              <h2 className="font-serif text-2xl sm:text-5xl font-semibold tracking-tight text-[#F5F0E7] mt-1.5 sm:mt-2 leading-[1.08]">
                 Discover the spirit of Ujjain.
               </h2>
               <p className="mt-3 sm:mt-4 text-sm sm:text-base text-white/70 leading-relaxed">
@@ -409,8 +420,8 @@ export default function MahakalScrollCanvas() {
 
           {/* BEAT 5: FINAL SETTLE & PLAN YOUR VISIT */}
           <motion.div
-            style={{ opacity: finalOpacity, y: finalY }}
-            className={`absolute inset-0 flex flex-col items-center justify-center text-center px-5 ${
+            style={{ opacity: finalOpacity, y: finalY, willChange: "transform, opacity" }}
+            className={`absolute inset-0 flex flex-col items-center justify-center text-center px-5 transform-gpu ${
               activeBeat === 4 ? "pointer-events-auto" : "pointer-events-none"
             }`}
           >
@@ -441,10 +452,10 @@ export default function MahakalScrollCanvas() {
           </motion.div>
         </div>
 
-        {/* Subtle Chapter Progress Indicator (Desktop Right Edge) */}
+        {/* Subtle Chapter Progress Indicator (Desktop Right Edge, scoped to canvas) */}
         <div
           aria-hidden="true"
-          className="hidden lg:flex fixed right-6 top-1/2 -translate-y-1/2 z-40 flex-col items-end gap-2.5 pointer-events-none"
+          className="hidden lg:flex absolute right-6 top-1/2 -translate-y-1/2 z-40 flex-col items-end gap-2.5 pointer-events-none"
         >
           {BEAT_LABELS.map((label, idx) => (
             <div key={label} className="flex items-center gap-2">
