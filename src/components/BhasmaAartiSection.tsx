@@ -1,13 +1,40 @@
 "use client";
 
-import React from "react";
-import { motion } from "framer-motion";
+import React, { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Clock, ExternalLink, ShieldCheck, Sparkles } from "lucide-react";
 import { BHASMA_AARTI_INFO, OFFICIAL_PORTALS } from "@/data/ujjainData";
 
+gsap.registerPlugin(ScrollTrigger);
+
 export default function BhasmaAartiSection() {
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
+        const delay = Number(el.dataset.delay ?? 0);
+        gsap.from(el, {
+          opacity: 0,
+          y: 22,
+          duration: 0.65,
+          delay,
+          ease: "power2.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: el,
+            start: "top 86%",
+            once: true,
+          },
+        });
+      });
+    }, rootRef);
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <>
+    <div ref={rootRef}>
       {/* BHASMA AARTI VERIFIED GUIDE */}
       <section
         id="bhasma-aarti"
@@ -16,13 +43,7 @@ export default function BhasmaAartiSection() {
         <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
             {/* Left Editorial Intro */}
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-80px" }}
-              transition={{ duration: 0.7 }}
-              className="lg:col-span-5 space-y-5"
-            >
+            <div data-reveal className="lg:col-span-5 space-y-5">
               <span className="text-xs font-semibold uppercase tracking-[0.28em] text-[#C6A66B]">
                 Sacred Ritual &amp; Guidelines
               </span>
@@ -64,17 +85,15 @@ export default function BhasmaAartiSection() {
                   </span>
                 </p>
               </div>
-            </motion.div>
+            </div>
 
             {/* Right Key Facts Cards */}
             <div className="lg:col-span-7 space-y-4">
               {BHASMA_AARTI_INFO.keyFacts.map((fact, idx) => (
-                <motion.div
+                <div
                   key={fact.label}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: "-60px" }}
-                  transition={{ duration: 0.6, delay: idx * 0.1 }}
+                  data-reveal
+                  data-delay={String(idx * 0.1)}
                   className="rounded-2xl bg-[#15120F]/90 border border-white/[0.08] hover:border-[#C6A66B]/35 p-6 sm:p-7 transition-colors"
                 >
                   <div className="flex items-center gap-3 mb-2">
@@ -88,7 +107,7 @@ export default function BhasmaAartiSection() {
                   <p className="text-sm text-white/65 leading-relaxed">
                     {fact.text}
                   </p>
-                </motion.div>
+                </div>
               ))}
             </div>
           </div>
@@ -101,13 +120,7 @@ export default function BhasmaAartiSection() {
         className="relative py-24 sm:py-32 bg-gradient-to-b from-[#090909] via-[#15120F]/70 to-[#090909] border-t border-white/[0.06]"
       >
         <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-80px" }}
-            transition={{ duration: 0.7 }}
-            className="max-w-3xl mb-14"
-          >
+          <div data-reveal className="max-w-3xl mb-14">
             <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.28em] text-[#C6A66B] mb-3">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Sacred Architecture</span>
@@ -118,7 +131,7 @@ export default function BhasmaAartiSection() {
             <p className="mt-4 text-sm sm:text-base text-white/65 leading-relaxed">
               Stretching over 900 meters beside the Rudra Sagar Lake, Mahakal Lok blends monumental sandstone craftsmanship, 108 sculpted pillars, and serene evening illumination recounting stories from the Shiva Purana.
             </p>
-          </motion.div>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
@@ -138,12 +151,10 @@ export default function BhasmaAartiSection() {
                 img: "/frames/ezgif-frame-175.jpg",
               },
             ].map((item, idx) => (
-              <motion.article
+              <article
                 key={item.title}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-60px" }}
-                transition={{ duration: 0.6, delay: idx * 0.1 }}
+                data-reveal
+                data-delay={String(idx * 0.1)}
                 className="group rounded-2xl overflow-hidden bg-[#15120F] border border-white/[0.08] gold-border-glow"
               >
                 <div className="aspect-[16/10] overflow-hidden bg-[#090909]">
@@ -162,11 +173,11 @@ export default function BhasmaAartiSection() {
                     {item.desc}
                   </p>
                 </div>
-              </motion.article>
+              </article>
             ))}
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

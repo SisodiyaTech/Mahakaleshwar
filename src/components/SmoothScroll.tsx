@@ -2,9 +2,13 @@
 
 import { useEffect } from "react";
 import Lenis from "lenis";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Global Lenis smooth-scrolling provider.
+ * Global Lenis smooth-scrolling provider synced with GSAP ScrollTrigger.
  * Respects `prefers-reduced-motion` and enables smooth anchor navigation.
  */
 export default function SmoothScroll() {
@@ -22,16 +26,17 @@ export default function SmoothScroll() {
       anchors: true,
     });
 
-    let rafId = 0;
-    const raf = (time: number) => {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
+    lenis.on("scroll", ScrollTrigger.update);
+
+    const onTick = (time: number) => {
+      lenis.raf(time * 1000);
     };
 
-    rafId = requestAnimationFrame(raf);
+    gsap.ticker.add(onTick);
+    gsap.ticker.lagSmoothing(0);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      gsap.ticker.remove(onTick);
       lenis.destroy();
     };
   }, []);

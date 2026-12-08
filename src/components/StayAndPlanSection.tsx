@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import React, { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Building2, Compass, Info, MapPin } from "lucide-react";
 import { SAMPLE_STAYS, StayListing, TRAVEL_ESSENTIALS } from "@/data/ujjainData";
+
+gsap.registerPlugin(ScrollTrigger);
 
 const STAY_FILTERS: ("All" | StayListing["category"])[] = [
   "All",
@@ -14,6 +17,54 @@ const STAY_FILTERS: ("All" | StayListing["category"])[] = [
 
 export default function StayAndPlanSection() {
   const [filter, setFilter] = useState<"All" | StayListing["category"]>("All");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const isFirstFilterRender = useRef(true);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
+        const delay = Number(el.dataset.delay ?? 0);
+        gsap.from(el, {
+          opacity: 0,
+          y: 20,
+          duration: 0.55,
+          delay,
+          ease: "power2.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: el,
+            start: "top 86%",
+            once: true,
+          },
+        });
+      });
+    }, rootRef);
+    return () => ctx.revert();
+  }, []);
+
+  useEffect(() => {
+    if (isFirstFilterRender.current) {
+      isFirstFilterRender.current = false;
+      return;
+    }
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        ".stay-card",
+        { opacity: 0, scale: 0.96, y: 10 },
+        {
+          opacity: 1,
+          scale: 1,
+          y: 0,
+          duration: 0.28,
+          stagger: 0.04,
+          ease: "power2.out",
+          clearProps: "transform",
+        }
+      );
+    }, gridRef);
+    return () => ctx.revert();
+  }, [filter]);
 
   const filteredStays =
     filter === "All"
@@ -21,7 +72,7 @@ export default function StayAndPlanSection() {
       : SAMPLE_STAYS.filter((s) => s.category === filter);
 
   return (
-    <>
+    <div ref={rootRef}>
       {/* STAY / ACCOMMODATION (DEMO LISTINGS) */}
       <section
         id="stay"
@@ -61,18 +112,12 @@ export default function StayAndPlanSection() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <AnimatePresence mode="popLayout">
-              {filteredStays.map((stay) => (
-                <motion.div
-                  key={stay.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.96 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.96 }}
-                  transition={{ duration: 0.25 }}
-                  className="rounded-2xl bg-[#15120F]/95 border border-white/[0.08] gold-border-glow p-6 flex flex-col justify-between"
-                >
+          <div ref={gridRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredStays.map((stay) => (
+              <div
+                key={stay.id}
+                className="stay-card rounded-2xl bg-[#15120F]/95 border border-white/[0.08] gold-border-glow p-6 flex flex-col justify-between"
+              >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#C6A66B]">
@@ -110,9 +155,8 @@ export default function StayAndPlanSection() {
                   </span>
                   <span className="text-white/45">No live booking</span>
                 </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -138,12 +182,10 @@ export default function StayAndPlanSection() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {TRAVEL_ESSENTIALS.map((item, idx) => (
-              <motion.div
+              <div
                 key={item.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-50px" }}
-                transition={{ duration: 0.5, delay: idx * 0.08 }}
+                data-reveal
+                data-delay={String(idx * 0.08)}
                 className="rounded-2xl bg-[#15120F]/90 border border-white/[0.08] p-6 sm:p-7 space-y-3"
               >
                 <span className="text-[11px] font-semibold uppercase tracking-widest text-[#B87535]">
@@ -161,11 +203,11 @@ export default function StayAndPlanSection() {
                     </li>
                   ))}
                 </ul>
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

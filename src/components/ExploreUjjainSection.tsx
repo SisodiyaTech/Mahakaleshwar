@@ -1,22 +1,47 @@
 "use client";
 
-import React from "react";
-import { motion } from "framer-motion";
+import React, { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MapPin, Clock } from "lucide-react";
 import { UJJAIN_DESTINATIONS } from "@/data/ujjainData";
 
+gsap.registerPlugin(ScrollTrigger);
+
 export default function ExploreUjjainSection() {
+  const sectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
+        const delay = Number(el.dataset.delay ?? 0);
+        gsap.from(el, {
+          opacity: 0,
+          y: 24,
+          duration: 0.65,
+          delay,
+          ease: "power2.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: el,
+            start: "top 86%",
+            once: true,
+          },
+        });
+      });
+    }, sectionRef);
+    return () => ctx.revert();
+  }, []);
+
   return (
     <section
+      ref={sectionRef}
       id="explore-ujjain"
       className="py-24 sm:py-32 bg-[#090909] border-t border-white/[0.06]"
     >
       <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.7 }}
+        <div
+          data-reveal
           className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14"
         >
           <div className="max-w-2xl">
@@ -30,16 +55,14 @@ export default function ExploreUjjainSection() {
               Beyond the Jyotirlinga, ancient Avantika is home to timeless river ghats, Shakti Peethas, and seats of Vedic wisdom.
             </p>
           </div>
-        </motion.div>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {UJJAIN_DESTINATIONS.map((dest, idx) => (
-            <motion.article
+            <article
               key={dest.id}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.6, delay: idx * 0.08 }}
+              data-reveal
+              data-delay={String(idx * 0.08)}
               className={`group rounded-2xl overflow-hidden bg-[#15120F] border border-white/[0.08] gold-border-glow flex flex-col justify-between ${
                 idx === 0 ? "md:col-span-2 lg:col-span-2" : ""
               }`}
@@ -78,7 +101,7 @@ export default function ExploreUjjainSection() {
                 <Clock className="w-3.5 h-3.5 text-[#C6A66B]" />
                 <span>Best Time: {dest.bestTime}</span>
               </div>
-            </motion.article>
+            </article>
           ))}
         </div>
       </div>

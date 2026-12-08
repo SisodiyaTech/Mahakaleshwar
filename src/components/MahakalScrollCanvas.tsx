@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import {
-  motion,
-  useMotionValueEvent,
-  useScroll,
-  useTransform,
-} from "framer-motion";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowDown, ArrowRight, ExternalLink } from "lucide-react";
 import { OFFICIAL_PORTALS } from "@/data/ujjainData";
+
+gsap.registerPlugin(ScrollTrigger);
 
 const FRAME_PATHS: string[] = Array.from(
   { length: 210 },
@@ -26,6 +24,13 @@ const BEAT_LABELS = ["Intro", "Presence", "Bhasma Aarti", "Mahakal Lok", "Begin"
 export default function MahakalScrollCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const heroRef = useRef<HTMLDivElement>(null);
+  const presenceRef = useRef<HTMLDivElement>(null);
+  const aartiRef = useRef<HTMLDivElement>(null);
+  const lokRef = useRef<HTMLDivElement>(null);
+  const finalRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+
   const imagesRef = useRef<(HTMLImageElement | null)[]>(
     new Array(TOTAL_FRAMES).fill(null)
   );
@@ -33,55 +38,6 @@ export default function MahakalScrollCanvas() {
   const rafIdRef = useRef<number | null>(null);
   const [heroReady, setHeroReady] = useState(false);
   const [activeBeat, setActiveBeat] = useState(0);
-
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start start", "end end"],
-  });
-
-  // Lenis already provides silky scroll inertia; use scrollYProgress directly
-  // to avoid double-smoothing phase jitter / trembling on hero & canvas.
-  const smoothProgress = scrollYProgress;
-
-  useMotionValueEvent(smoothProgress, "change", (v) => {
-    if (v < 0.16) setActiveBeat(0);
-    else if (v < 0.40) setActiveBeat(1);
-    else if (v < 0.62) setActiveBeat(2);
-    else if (v < 0.83) setActiveBeat(3);
-    else setActiveBeat(4);
-  });
-
-  // 1. Hero (0% - 16%)
-  const heroOpacity = useTransform(smoothProgress, [0, 0.1, 0.16], [1, 1, 0]);
-  const heroY = useTransform(smoothProgress, [0, 0.16], [0, -36]);
-
-  // 2. Sacred Presence (16% - 40%)
-  const presenceOpacity = useTransform(
-    smoothProgress,
-    [0.14, 0.21, 0.34, 0.40],
-    [0, 1, 1, 0]
-  );
-  const presenceX = useTransform(smoothProgress, [0.14, 0.22], [-36, 0]);
-
-  // 3. Bhasma Aarti (40% - 62%)
-  const aartiOpacity = useTransform(
-    smoothProgress,
-    [0.39, 0.46, 0.56, 0.62],
-    [0, 1, 1, 0]
-  );
-  const aartiX = useTransform(smoothProgress, [0.39, 0.47], [36, 0]);
-
-  // 4. Mahakal Lok & Spirit of Ujjain (62% - 83%)
-  const lokOpacity = useTransform(
-    smoothProgress,
-    [0.61, 0.68, 0.77, 0.83],
-    [0, 1, 1, 0]
-  );
-  const lokX = useTransform(smoothProgress, [0.61, 0.69], [-36, 0]);
-
-  // 5. Final Settle & CTA (83% - 100%)
-  const finalOpacity = useTransform(smoothProgress, [0.82, 0.89, 1], [0, 1, 1]);
-  const finalY = useTransform(smoothProgress, [0.82, 0.9], [32, 0]);
 
   const drawSingleImage = (
     ctx: CanvasRenderingContext2D,
@@ -224,26 +180,107 @@ export default function MahakalScrollCanvas() {
     };
   }, []);
 
-  // Bind smoothed scroll progress to blended canvas frame rendering (1 draw per rAF)
+  // Master GSAP ScrollTrigger timeline for canvas frames, 5 beats, and progress bar
   useEffect(() => {
-    const unsubscribe = smoothProgress.on("change", (latest) => {
-      const clamped = Math.max(0, Math.min(1, latest));
-      const exactIndex = clamped * (TOTAL_FRAMES - 1);
-      exactFrameRef.current = exactIndex;
-      if (rafIdRef.current !== null) return;
-      rafIdRef.current = requestAnimationFrame(() => {
-        rafIdRef.current = null;
-        drawBlendedFrame(exactFrameRef.current);
+    const container = containerRef.current;
+    if (!container) return;
+
+    const ctx = gsap.context(() => {
+      // Initial states for beats 2-5
+      gsap.set(heroRef.current, { opacity: 1, y: 0 });
+      gsap.set(presenceRef.current, { opacity: 0, x: -36 });
+      gsap.set(aartiRef.current, { opacity: 0, x: 36 });
+      gsap.set(lokRef.current, { opacity: 0, x: -36 });
+      gsap.set(finalRef.current, { opacity: 0, y: 32 });
+      gsap.set(progressBarRef.current, { scaleX: 0 });
+
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: container,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: true,
+          onUpdate: (self) => {
+            const p = Math.max(0, Math.min(1, self.progress));
+            const nextBeat =
+              p < 0.16 ? 0 : p < 0.40 ? 1 : p < 0.62 ? 2 : p < 0.83 ? 3 : 4;
+            setActiveBeat((prev) => (prev === nextBeat ? prev : nextBeat));
+
+            const exactIndex = p * (TOTAL_FRAMES - 1);
+            exactFrameRef.current = exactIndex;
+            if (rafIdRef.current !== null) return;
+            rafIdRef.current = requestAnimationFrame(() => {
+              rafIdRef.current = null;
+              drawBlendedFrame(exactFrameRef.current);
+            });
+          },
+        },
       });
-    });
+
+      // Scroll progress hairline (0 -> 1)
+      tl.fromTo(
+        progressBarRef.current,
+        { scaleX: 0 },
+        { scaleX: 1, ease: "none", duration: 1 },
+        0
+      );
+
+      // 1. Hero fade out (10% - 16%)
+      tl.to(
+        heroRef.current,
+        { opacity: 0, y: -36, ease: "power1.inOut", duration: 0.06 },
+        0.10
+      );
+
+      // 2. Sacred Presence (14% - 40%)
+      tl.to(
+        presenceRef.current,
+        { opacity: 1, x: 0, ease: "power2.out", duration: 0.07 },
+        0.14
+      ).to(
+        presenceRef.current,
+        { opacity: 0, ease: "power1.in", duration: 0.06 },
+        0.34
+      );
+
+      // 3. Bhasma Aarti (39% - 62%)
+      tl.to(
+        aartiRef.current,
+        { opacity: 1, x: 0, ease: "power2.out", duration: 0.07 },
+        0.39
+      ).to(
+        aartiRef.current,
+        { opacity: 0, ease: "power1.in", duration: 0.06 },
+        0.56
+      );
+
+      // 4. Mahakal Lok & Spirit of Ujjain (61% - 83%)
+      tl.to(
+        lokRef.current,
+        { opacity: 1, x: 0, ease: "power2.out", duration: 0.07 },
+        0.61
+      ).to(
+        lokRef.current,
+        { opacity: 0, ease: "power1.in", duration: 0.06 },
+        0.77
+      );
+
+      // 5. Final Settle & CTA (82% - 90%)
+      tl.to(
+        finalRef.current,
+        { opacity: 1, y: 0, ease: "power2.out", duration: 0.08 },
+        0.82
+      );
+    }, containerRef);
+
     return () => {
-      unsubscribe();
+      ctx.revert();
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
         rafIdRef.current = null;
       }
     };
-  }, [smoothProgress]);
+  }, []);
 
   return (
     <section
@@ -291,8 +328,9 @@ export default function MahakalScrollCanvas() {
         {/* ================= STORYTELLING BEATS ================= */}
         <div className="pointer-events-none absolute inset-0 z-30 max-w-7xl mx-auto px-4 sm:px-10 lg:px-16">
           {/* BEAT 1: HERO / INTRO */}
-          <motion.div
-            style={{ opacity: heroOpacity, y: heroY, willChange: "transform, opacity" }}
+          <div
+            ref={heroRef}
+            style={{ willChange: "transform, opacity" }}
             className={`absolute inset-0 flex flex-col items-center justify-center text-center px-5 transform-gpu ${
               activeBeat === 0 ? "pointer-events-auto" : "pointer-events-none"
             }`}
@@ -325,11 +363,12 @@ export default function MahakalScrollCanvas() {
               </span>
               <ArrowDown className="w-3.5 h-3.5 text-[#C6A66B] animate-bounce" />
             </div>
-          </motion.div>
+          </div>
 
           {/* BEAT 2: THE SACRED PRESENCE */}
-          <motion.div
-            style={{ opacity: presenceOpacity, x: presenceX, willChange: "transform, opacity" }}
+          <div
+            ref={presenceRef}
+            style={{ willChange: "transform, opacity" }}
             className="absolute inset-x-4 bottom-6 sm:inset-x-auto sm:inset-y-0 sm:left-10 lg:left-16 flex items-end sm:items-center sm:max-w-lg pointer-events-none transform-gpu"
           >
             <div className="w-full rounded-2xl sm:rounded-3xl bg-[#090909]/75 backdrop-blur-md border border-[#C6A66B]/20 p-5 sm:p-9 shadow-2xl">
@@ -346,11 +385,12 @@ export default function MahakalScrollCanvas() {
                 Discover the history, devotion, and traditions that make Ujjain a sacred destination.
               </p>
             </div>
-          </motion.div>
+          </div>
 
           {/* BEAT 3: BHASMA AARTI EXPERIENCE */}
-          <motion.div
-            style={{ opacity: aartiOpacity, x: aartiX, willChange: "transform, opacity" }}
+          <div
+            ref={aartiRef}
+            style={{ willChange: "transform, opacity" }}
             className={`absolute inset-x-4 bottom-6 sm:inset-x-auto sm:inset-y-0 sm:right-10 lg:right-16 flex items-end sm:items-center sm:max-w-lg transform-gpu ${
               activeBeat === 2 ? "pointer-events-auto" : "pointer-events-none"
             }`}
@@ -395,11 +435,12 @@ export default function MahakalScrollCanvas() {
                 </a>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* BEAT 4: MAHAKAL LOK & SPIRIT OF UJJAIN */}
-          <motion.div
-            style={{ opacity: lokOpacity, x: lokX, willChange: "transform, opacity" }}
+          <div
+            ref={lokRef}
+            style={{ willChange: "transform, opacity" }}
             className="absolute inset-x-4 bottom-6 sm:inset-x-auto sm:inset-y-0 sm:left-10 lg:left-16 flex items-end sm:items-center sm:max-w-lg pointer-events-none transform-gpu"
           >
             <div className="w-full rounded-2xl sm:rounded-3xl bg-[#090909]/75 backdrop-blur-md border border-[#C6A66B]/20 p-5 sm:p-9 shadow-2xl">
@@ -416,11 +457,12 @@ export default function MahakalScrollCanvas() {
                 From Ram Ghat to Harsiddhi Mata, Kal Bhairav, Mangalnath, and Sandipani Ashram — every destination has a story.
               </p>
             </div>
-          </motion.div>
+          </div>
 
           {/* BEAT 5: FINAL SETTLE & PLAN YOUR VISIT */}
-          <motion.div
-            style={{ opacity: finalOpacity, y: finalY, willChange: "transform, opacity" }}
+          <div
+            ref={finalRef}
+            style={{ willChange: "transform, opacity" }}
             className={`absolute inset-0 flex flex-col items-center justify-center text-center px-5 transform-gpu ${
               activeBeat === 4 ? "pointer-events-auto" : "pointer-events-none"
             }`}
@@ -449,7 +491,7 @@ export default function MahakalScrollCanvas() {
                 <span>Find a Place to Stay</span>
               </a>
             </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* Subtle Chapter Progress Indicator (Desktop Right Edge, scoped to canvas) */}
@@ -479,8 +521,9 @@ export default function MahakalScrollCanvas() {
 
         {/* Minimal Scroll Progress Hairline */}
         <div className="absolute bottom-0 inset-x-0 z-40 h-[2px] bg-white/[0.06]">
-          <motion.div
-            style={{ scaleX: smoothProgress, transformOrigin: "left" }}
+          <div
+            ref={progressBarRef}
+            style={{ transformOrigin: "left", willChange: "transform" }}
             className="h-full bg-gradient-to-r from-[#C6A66B] to-[#B87535]"
           />
         </div>
